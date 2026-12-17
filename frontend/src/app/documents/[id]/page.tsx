@@ -145,8 +145,10 @@ function ChatContent() {
     setMessages((m) => [...m, { role: "user", text: q }]);
     setAsking(true);
 
-    let sources: Source[] = [];
+    let raw = "";
     let started = false;
+
+    const show = (t: string) => t.replace(/\s*\[\d+\]/g, "").replace(/\s*\[\d*$/, "");
 
     try {
       await streamPost(
@@ -154,21 +156,29 @@ function ChatContent() {
         { question: q, conversationId },
         (event, data) => {
           if (event === "meta") {
-            const d = data as { conversationId: string; sources: Source[] };
-            sources = d.sources;
+            const d = data as { conversationId: string };
             setConversationId(d.conversationId);
           } else if (event === "token") {
-            const { text } = data as { text: string };
+            raw += (data as { text: string }).text;
+            const text = show(raw);
             if (!started) {
               started = true;
-              setMessages((m) => [...m, { role: "assistant", text, sources }]);
+              setMessages((m) => [...m, { role: "assistant", text, sources: [] }]);
             } else {
               setMessages((m) => {
                 const last = m[m.length - 1];
                 if (!last || last.role !== "assistant") return m;
-                return [...m.slice(0, -1), { ...last, text: last.text + text }];
+                return [...m.slice(0, -1), { ...last, text }];
               });
             }
+          } else if (event === "final") {
+            const f = data as { answer: string; sources: Source[] };
+            setMessages((m) => {
+              const last = m[m.length - 1];
+              const msg: Message = { role: "assistant", text: f.answer, sources: f.sources };
+              if (last && last.role === "assistant") return [...m.slice(0, -1), msg];
+              return [...m, msg];
+            });
           } else if (event === "error") {
             const { message } = data as { message: string };
             setMessages((m) => [...m, { role: "error", text: message }]);
