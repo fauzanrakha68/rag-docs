@@ -46,6 +46,7 @@ Alur tanya: pertanyaan di-embed, chunk terdekat dicari dengan pgvector, lalu mod
 ## Menjalankan secara lokal
 
 Prasyarat: Node.js 22, Docker, Ollama.
+Salin .env.example menjadi .env, lalu isi DB_PASSWORD. Pakai password yang sama di backend/.env
 
 1. Jalankan database dan Redis: `docker compose up -d`
 2. Buat tabel: jalankan isi `backend/sql/001_init.sql` lalu `backend/sql/002_embedding_1024.sql` pada database `ragdocs`

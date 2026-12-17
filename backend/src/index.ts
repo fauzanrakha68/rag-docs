@@ -1,3 +1,5 @@
+import rateLimit from "express-rate-limit";
+import multer from "multer";
 import "dotenv/config";
 import express from "express";
 import { pool } from "./db";
@@ -22,11 +24,12 @@ app.get("/health", async (_req, res) => {
     );
     res.json({ status: "ok", db: rows[0] });
   } catch (err) {
-    res.status(500).json({ status: "error", message: (err as Error).message });
+    console.error(err);
+    res.status(500).json({ status: "error" });
   }
 });
 
-app.use("/auth", authRouter);
+app.use("/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 }), authRouter);
 app.use("/documents", documentsRouter);
 app.use("/documents", chatRouter);
 
@@ -39,7 +42,11 @@ app.get("/me", requireAuth, async (_req, res) => {
 });
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  res.status(400).json({ error: err.message });
+  if (err instanceof multer.MulterError || err.message === "Hanya file PDF yang diperbolehkan") {
+    return res.status(400).json({ error: err.message });
+  }
+  console.error(err);
+  res.status(500).json({ error: "Terjadi kesalahan" });
 });
 
 const port = Number(process.env.PORT) || 3001;
